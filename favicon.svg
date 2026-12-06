@@ -1,0 +1,26 @@
+<svg viewBox="145 130 570 540"  role="img" aria-label="MEL logo" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="melg" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#16a3dc"/><stop offset="1" stop-color="#1b3f9c"/></linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#melg)" stroke-width="17" stroke-linecap="butt">
+    <path   pathLength="1" d="M260.0 529.1A170 170 0 0 1 323.0 232.8"/>
+    <path   pathLength="1" d="M513.5 483.3A170 170 0 0 1 308.9 556.7"/>
+    <path   pathLength="1" d="M471.7 263.0A170 170 0 0 1 532.6 358.8"/>
+  </g>
+  <circle   cx="397" cy="249" r="46" fill="#0d9bd6"/>
+  <circle   cx="277" cy="556" r="20" fill="#1c3c9a"/>
+  <g >
+    <g fill="none" stroke="url(#melg)" stroke-width="13">
+      <path   pathLength="1" d="M281.4 383.2A97 97 0 0 1 409.0 328.3"/>
+      <path   pathLength="1" d="M409.9 507.3A97 97 0 0 1 280.1 449.1"/>
+    </g>
+    <circle   cx="281" cy="413" r="18" fill="#1b6fbd"/>
+    <circle   cx="427" cy="345" r="10.5" fill="#1aa0dc"/>
+    <circle   cx="423" cy="494" r="10.5" fill="#1a63b4"/>
+  </g>
+  <g  fill="none" stroke="#111" stroke-width="14" stroke-linecap="butt" stroke-linejoin="miter">
+    <path   pathLength="1" d="M367 466V392L402 438L437 392V466"/>
+    <path   pathLength="1" d="M542 399H482V459H542M482 429H535"/>
+    <path   pathLength="1" d="M605 392V459H652"/>
+  </g>
+</svg>
