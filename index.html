@@ -656,7 +656,7 @@ var MEALS=['Room only','Bed & breakfast','Half board','Full board'];
 var DEFAULTS={
   hotel:{name:'',address:'',phone:'',email:''},
   checkIn:'14:00',checkOut:'12:00',
-  service:10,tourism:18,green:3,tourismOnService:true,
+  service:10,tourism:17,green:3,tourismOnService:true,
   rooms:[{id:'r1',name:'Room 1',rate:100,capacity:3}],
   telegram:{chatId:'',hotelLine:false},transfer:{vessel:'',port:'',dtime:''},
   terms:'Please present this voucher with a valid passport or ID on arrival. Cancellations and no-shows follow the hotel cancellation policy.'
@@ -819,7 +819,8 @@ async function putBooking(b){
   return nb;
 }
 async function removeBooking(id){
-  await call('bm_delete_booking',Object.assign({p_id:id},hq()));
+  var r=await call('bm_delete_booking',Object.assign({p_id:id},hq()));
+  if(r&&r.error){var e=new Error(r.error);e.code=r.error;throw e}
   S.bookings=S.bookings.filter(function(b){return b.id!==id});
 }
 async function putSettings(){
@@ -922,17 +923,26 @@ async function loadHotels(){
   try{S.hotels=await call('bm_admin_list_hotels');S.badge='db'}catch(e){S.badge='off';toast('Could not load hotels: '+e.message)}
   renderHotels();renderHeader();loadBot();
 }
+function genPass(){var c='abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789',a=new Uint32Array(10),o='',i;crypto.getRandomValues(a);for(i=0;i<10;i++)o+=c[a[i]%c.length];return o}
+function siteLink(){return location.origin+location.pathname}
+function credText(c){return 'Hotel Booking Manager\nLink: '+siteLink()+'\nUsername: '+c.user+'\nPassword: '+c.pass}
+function credBanner(){
+  var c=S.lastCred;if(!c)return '';
+  return '<div class="panel" style="border-color:var(--accent)"><b>Sign-in details for '+esc(c.user)+'</b><p class="note" style="margin:6px 0">Shown only now. Passwords are stored scrambled, so nobody can read them later. To give a hotel a new one, use Reset password.</p>'+
+    '<div style="font:500 14px var(--font-mono);overflow-wrap:anywhere">Link: '+esc(siteLink())+'<br>Username: '+esc(c.user)+'<br>Password: '+esc(c.pass)+'</div>'+
+    '<div class="row-actions" style="margin-top:10px"><button class="btn sm primary" data-act="cred-copy">Copy details</button><button class="btn sm" data-act="cred-hide">Hide</button></div></div>';
+}
 function renderHotels(){
   var w=$('#hotel-list');
   if(!S.hotels){w.innerHTML='<p class="muted">Loading…</p>';return}
   if(!S.hotels.length){w.innerHTML='<div class="panel"><p class="muted">No hotels yet. Add the first one above.</p></div>';return}
-  w.innerHTML=S.hotels.map(function(h){
+  w.innerHTML=credBanner()+S.hotels.map(function(h){
     var lg=(h.logins||[]).map(function(l){
       var last=l.last_login?('Last sign-in '+new Date(l.last_login).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})):'Never signed in';
       return '<div class="lg"><div><b>'+esc(l.username)+'</b>'+(l.active?'':'<span class="off">switched off</span>')+'<div class="sub">'+esc(last)+'</div></div>'+
         '<div class="row-actions"><button class="btn sm" data-act="login-toggle" data-id="'+l.id+'" data-on="'+(l.active?1:0)+'">'+(l.active?'Switch off':'Switch on')+'</button>'+
         '<button class="btn sm danger" data-act="login-del" data-id="'+l.id+'">'+(S.confirmDel===l.id?'Tap again to delete':'Delete')+'</button></div>'+
-        '<details style="flex:1 1 100%"><summary>Reset password</summary><form data-form="reset" data-id="'+l.id+'" autocomplete="off"><label class="f">New password<input type="text" minlength="6" autocomplete="off" autocapitalize="none" required></label><div class="row-actions"><button class="btn sm primary" type="submit">Set password</button></div><div class="msg"></div></form></details></div>';
+        '<details style="flex:1 1 100%"><summary>Reset password</summary><form data-form="reset" data-id="'+l.id+'" data-user="'+esc(l.username)+'" autocomplete="off"><label class="f">New password<input type="text" minlength="6" autocomplete="off" autocapitalize="none" required></label><div class="row-actions"><button class="btn sm" type="button" data-act="gen-pass">Generate</button><button class="btn sm primary" type="submit">Set password</button></div><div class="msg"></div></form></details></div>';
     }).join('');
     return '<article class="hcard"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap"><div><h3>'+esc(h.name||'(no name)')+'</h3><div class="sub">'+plural(+h.bookings||0,'booking')+(h.has_logo?' · logo added':' · no logo yet')+'</div></div>'+
       '<button class="btn primary sm" data-act="open-hotel" data-id="'+h.id+'">Open and edit</button></div>'+lg+
@@ -945,6 +955,7 @@ async function submitHotel(e){
   try{
     var r=await call('bm_admin_create_hotel',{p_name:$('#h-name').value.trim(),p_username:$('#h-user').value.trim(),p_password:$('#h-pass').value});
     if(r.error){m.textContent=HERR[r.error]||r.error;return}
+    S.lastCred={user:$('#h-user').value.trim(),pass:$('#h-pass').value};
     toast('Hotel created. Now add its logo and details.');
     $('#hform').reset();await loadHotels();await openHotel(r.hotel_id,'settings');
   }catch(err){m.textContent=err.message}
@@ -965,6 +976,7 @@ async function hotelFormAction(f){
     if(k==='reset')r=await call('bm_admin_reset_password',{p_account_id:id,p_password:ins[0].value});
     else r=await call('bm_admin_add_login',{p_hotel_id:id,p_username:ins[0].value.trim(),p_password:ins[1].value});
     if(r&&r.error){m.textContent=HERR[r.error]||r.error;return}
+    S.lastCred=k==='reset'?{user:f.dataset.user,pass:ins[0].value}:{user:ins[0].value.trim(),pass:ins[1].value};
     toast(k==='reset'?'Password changed':'Login added');await loadHotels();
   }catch(err){m.textContent=err.message}
 }
@@ -1257,7 +1269,7 @@ function fillGuests(roomId,sel){
   for(var i=1;i<=cap;i++)h+='<option'+(i===Number(sel)?' selected':'')+'>'+i+'</option>';
   $('#f-guests').innerHTML=h;
 }
-function openForm(b,pref){
+function openForm(b,pref){S.retax=false;
   S.editingId=b?b.id:null;
   var d=b||{},room=pref&&pref.roomId?pref.roomId:(d.roomId||S.settings.rooms[0].id);
   var ci=d.checkIn||(pref&&pref.checkIn)||todayStr();
@@ -1281,12 +1293,19 @@ function readForm(){
 function updateQuote(){
   var f=readForm(),box=$('#f-quote'),ex=S.editingId?S.bookings.filter(function(b){return b.id===S.editingId})[0]:null;
   if(nightsOf(f.checkIn,f.checkOut)<1){box.innerHTML='<p class="muted">Choose check-in and check-out dates to see the price.</p>';return}
-  var p=price(Object.assign({},f,{tax:ex&&ex.tax?ex.tax:undefined})),t=p.t;
+  var ct=curTax(),old=ex&&ex.tax,diff=!!(old&&(old.service!==ct.service||old.tourism!==ct.tourism||old.green!==ct.green||!!old.onService!==!!ct.onService));
+  if(!diff)S.retax=false;
+  var p=price(Object.assign({},f,{tax:(old&&!S.retax)?old:undefined})),t=p.t;
   function row(l,v,c){return '<div class="q-row'+(c?' '+c:'')+'"><span class="q-l">'+l+'</span><span class="mono">'+money(v)+'</span></div>'}
   box.innerHTML=row('Room, '+plural(p.n,'night')+' at '+money(p.rate),p.room)+row('Service charge '+t.service+'%',p.service)+
     row('Tourism tax '+t.tourism+'%',p.tourism)+row('Green tax, '+money(t.green)+' x '+plural(p.gp,'guest')+' x '+plural(p.n,'night'),p.green)+
-    row('Total',p.total,'total')+(p.paid?row('Received',p.paid)+row('Balance due',p.balance):'');
+    row('Total',p.total,'total')+(p.paid?row('Received',p.paid)+row('Balance due',p.balance):'')+
+    (diff?'<label class="check" style="margin-top:10px"><input type="checkbox" id="f-retax"'+(S.retax?' checked':'')+'> Use the current rates (service '+ct.service+'%, tourism '+ct.tourism+'%, green '+money(ct.green)+'). This booking was saved with service '+old.service+'%, tourism '+old.tourism+'%, green '+money(old.green)+'.</label>':'');
 }
+document.addEventListener('change',function(e){if(e.target&&e.target.id==='f-retax'){S.retax=e.target.checked;updateQuote()}});
+/* past dates are locked for hotel logins; the admin can still change them */
+function isLocked(b){return !!(S.me&&S.me.role==='hotel'&&b&&b.checkOut&&b.checkOut<todayStr())}
+var LOCKMSG='This stay is finished, so it is locked. Ask the administrator to change it.';
 function conflictFor(b){
   return S.bookings.filter(function(o){return o.id!==b.id&&o.roomId===b.roomId&&o.status!=='cancelled'&&b.checkIn<o.checkOut&&o.checkIn<b.checkOut})[0];
 }
@@ -1300,9 +1319,13 @@ async function submitForm(e){
   var maxG=Math.max(5,roomOf(f.roomId).capacity||3);if(f.guests>maxG){msg.textContent='A room takes up to '+maxG+' guests.';$('#f-guests').focus();return}
   if(f.exempt<0||f.exempt>f.guests){msg.textContent='Green tax exempt guests cannot be more than the number of guests.';$('#f-exempt').focus();return}
   if(f.rate<0||f.paid<0){msg.textContent='Amounts cannot be negative.';return}
+  if(S.me&&S.me.role==='hotel'){
+    if(ex&&isLocked(ex)){msg.textContent=LOCKMSG;return}
+    if((!ex||f.checkIn!==ex.checkIn)&&f.checkIn<todayStr()){msg.textContent='Past dates are locked. Check-in cannot be before today.';$('#f-in').focus();return}
+  }
   var b=Object.assign({},ex||{},f);
   if(!ex){b.id=uid();b.no=S.bookings.reduce(function(m,x){return Math.max(m,x.no||0)},0)+1;b.created=todayStr();b.tax=curTax()}
-  else if(!b.tax)b.tax=curTax();
+  else if(S.retax||!b.tax){b.tax=curTax();S.retax=false}
   delete b.example;
   if(f.status!=='cancelled'){
     var c=conflictFor(b);
@@ -1312,6 +1335,8 @@ async function submitForm(e){
   try{b=await putBooking(b)}catch(err){
     if(err.code==='conflict'){var c2=err.info||{};msg.textContent=roomOf(b.roomId).name+' is already booked by '+(c2.guest||'another guest')+' from '+fmtDate(c2.checkIn)+' to '+fmtDate(c2.checkOut)+'.';return}
     if(err.code==='bad_dates'){msg.textContent='Check-out must be after check-in.';return}
+    if(err.code==='past_date'){msg.textContent='Past dates are locked. Check-in cannot be before today.';return}
+    if(err.code==='locked'){msg.textContent=LOCKMSG;return}
     if(err.code==='guest_required'){msg.textContent='Enter the guest name.';return}
     fail(err);return}
   toast('Saved '+vno(b)+' for '+b.guest);
@@ -1514,6 +1539,9 @@ document.addEventListener('click',function(e){
   if(a==='logout')return logout();
   if(a==='back-hotels')return backToHotels();
   if(a==='open-hotel')return openHotel(id);
+  if(a==='gen-pass'){var gf=el.closest('form'),gi=gf&&gf.querySelectorAll('input');if(gi&&gi.length){gi[gi.length-1].value=genPass()}return}
+  if(a==='cred-hide'){S.lastCred=null;return renderHotels()}
+  if(a==='cred-copy'){var tx=credText(S.lastCred||{user:'',pass:''});return (navigator.clipboard?navigator.clipboard.writeText(tx):Promise.reject()).then(function(){toast('Sign-in details copied')},function(){toast('Could not copy. Select the text and copy it.')})}
   if(a==='login-toggle'||a==='login-del'||a==='hotel-del')return adminAct(a,id);
   if(a==='logo-pick')return $('#logo-file').click();
   if(a==='logo-clear'){var h0=S.settings.hotel;delete h0.logo;delete S.settings.theme;$('#s-theme').value='#f5a01a';applyTheme('');S.settingsDirty=true;return setLogoPrev()}
@@ -1522,10 +1550,11 @@ document.addEventListener('click',function(e){
   if(a==='room-reset')return fillRooms(true);
   if(a==='filter'){S.filter=el.dataset.f;return renderList()}
   if(a==='open-voucher'){S.voucherId=id;setTab('voucher');return}
-  if(a==='edit'){var b=S.bookings.filter(function(x){return x.id===id})[0];if(b){openForm(b);$('#bform').scrollIntoView({block:'start'})}return}
-  if(a==='edit-current'){var c=S.bookings.filter(function(x){return x.id===S.voucherId})[0];if(c){setTab('bookings');openForm(c);$('#bform').scrollIntoView({block:'start'})}return}
+  if(a==='edit'){var b=S.bookings.filter(function(x){return x.id===id})[0];if(b&&isLocked(b))return toast(LOCKMSG);if(b){openForm(b);$('#bform').scrollIntoView({block:'start'})}return}
+  if(a==='edit-current'){var c=S.bookings.filter(function(x){return x.id===S.voucherId})[0];if(c&&isLocked(c))return toast(LOCKMSG);if(c){setTab('bookings');openForm(c);$('#bform').scrollIntoView({block:'start'})}return}
   if(a==='del'){
-    if(S.confirmDel===id){S.confirmDel=null;removeBooking(id).then(function(){if(S.editingId===id)openFormReset();render();toast('Booking deleted')}).catch(fail);return}
+    var lb=S.bookings.filter(function(x){return x.id===id})[0];if(lb&&isLocked(lb))return toast(LOCKMSG);
+    if(S.confirmDel===id){S.confirmDel=null;removeBooking(id).then(function(){if(S.editingId===id)openFormReset();render();toast('Booking deleted')}).catch(function(e){if(e&&e.code==='locked')toast(LOCKMSG);else fail(e)});return}
     S.confirmDel=id;renderList();clearTimeout(S.delT);S.delT=setTimeout(function(){S.confirmDel=null;renderList()},4000);return;
   }
   if(a==='print')return window.print();
@@ -1578,6 +1607,7 @@ $('#avail').addEventListener('click',function(e){
   var r=ln.getBoundingClientRect(),d=addDays(ln.dataset.start,Math.floor((e.clientX-r.left)/COLW));
   var b=active().filter(function(x){return x.roomId===ln.dataset.room&&x.checkIn<=d&&d<x.checkOut})[0];
   if(b){S.voucherId=b.id;return setTab('voucher')}
+  if(S.me&&S.me.role==='hotel'&&d<todayStr())return toast('Past dates are locked.');
   setTab('bookings');openForm(null,{roomId:ln.dataset.room,checkIn:d});$('#bform').scrollIntoView({block:'start'});
 });
 $('#avail').addEventListener('mousemove',function(e){
