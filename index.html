@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hotel Manager">
 <link rel="manifest" href="manifest.webmanifest">
@@ -54,9 +54,10 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;background:var(--accent)}
-html::after{content:"";position:fixed;left:0;right:0;bottom:0;height:env(safe-area-inset-bottom,0px);background:var(--accent);z-index:2147483647;pointer-events:none}
+html{-webkit-text-size-adjust:100%;background:var(--bg)}
+html::after{content:"";position:fixed;left:0;right:0;bottom:0;height:env(safe-area-inset-bottom,0px);background:var(--bg);z-index:2147483647;pointer-events:none}
 input,select,textarea{accent-color:var(--accent)}
+html.hot::after{background:var(--accent)}
 body{
   background:var(--bg); color:var(--ink); font:15px/1.5 var(--font-body);
   padding-block:20px 64px;
@@ -686,13 +687,14 @@ function hsl2hex(h,s,l){
 }
 function hsl(h,s,l){return 'hsl('+Math.round(h)+','+Math.round(s)+'%,'+Math.round(l)+'%)'}
 function lumOf(x){var c=[1,3,5].map(function(i){var v=parseInt(x.slice(i,i+2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});return .2126*c[0]+.7152*c[1]+.0722*c[2]}
-function applyTheme(hex){
+function applyTheme(hex,gate){
   var st=document.getElementById('theme-css');
   if(!st){st=document.createElement('style');st.id='theme-css';document.body.appendChild(st)}
   var mt=document.querySelector('meta[name="theme-color"]');
   if(!mt){mt=document.createElement('meta');mt.name='theme-color';document.head.appendChild(mt)}
-  if(!/^#[0-9a-f]{6}$/i.test(hex||'')){st.textContent='';mt.content='#111111';return}
-  mt.content=hex;
+  var de=document.documentElement;
+  if(!/^#[0-9a-f]{6}$/i.test(hex||'')){st.textContent='';mt.content='#ffffff';de.classList.remove('hot');return}
+  mt.content=gate?'#ffffff':hex;de.classList.toggle('hot',!gate);
   var c=hex2hsl(hex),h=c[0],sa=Math.max(30,Math.min(95,c[1])),l=c[2];
   var ink=lumOf(hex)>.35?'#1b1b1b':'#ffffff';
   var L='--accent:'+hex+';--accent-ink:'+ink+';--accent-soft:'+hsl(h,sa,90)+';--today:'+hsl(h,sa,80)+';--wk:'+hsl(h,sa*.7,94)+';--tbl:'+hsl(h,sa*.7,97)+';--tline:'+hsl(h,sa*.5,83)+';--hdr:'+hsl(h,sa*.5,87)+';--hdr-wk:'+hsl(h,sa*.5,79)+';--src-dir:'+hex+';--src-dir-ink:'+ink+';--paper-accent:'+hex+';';
@@ -827,7 +829,7 @@ async function putSettings(){
 
 /* ---------- sign in / out ---------- */
 function gate(kind,note){
-  applyTheme('#0e8fd0');
+  applyTheme('#0e8fd0',true);
   $('#shell').hidden=true;$('#gate').hidden=false;
   var b=$('#gate-body'),C=window.APP_CONFIG||{};
   if(kind==='loading'){b.innerHTML='<p>Loading…</p>';return}
