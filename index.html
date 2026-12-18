@@ -464,6 +464,7 @@ legend{font:600 11px var(--font-mono);letter-spacing:.1em;text-transform:upperca
             <label class="f" for="f-out">Check-out<input type="date" id="f-out" required></label>
             <label class="f" for="f-guests">Adults<select id="f-guests"><option>1</option><option selected>2</option><option>3</option></select></label>
             <label class="f" for="f-exempt">Green tax exempt<input type="number" id="f-exempt" min="0" max="5" value="0" inputmode="numeric"><small>For example children under 2</small></label>
+            <label class="f" for="f-bed">Extra bed, USD per night<input type="number" id="f-bed" min="0" step="0.01" value="0" inputmode="decimal"><small>Leave 0 for none. Added to the total only, no service charge or tax.</small></label>
             <div class="f span2" id="f-kids">
               <span>Children (under 18)</span>
               <div class="kidbar"><button type="button" class="btn sm" data-act="kid-minus" aria-label="Remove a child">&minus;</button><output id="kid-count" aria-live="polite">0</output><button type="button" class="btn sm" data-act="kid-plus" aria-label="Add a child">+</button><small id="kid-hint">Press + to add each child, then choose the age.</small></div>
@@ -558,7 +559,7 @@ legend{font:600 11px var(--font-mono);letter-spacing:.1em;text-transform:upperca
             </div>
             <label class="f" for="s-green">Green tax, USD per person per night<input id="s-green" type="number" min="0" step="0.01" inputmode="decimal"></label>
             <label class="check" for="s-tos"><input id="s-tos" type="checkbox"> Charge tourism tax on room rate plus service charge</label>
-            <p class="note">Green tax is a flat amount per guest per night and is not taxed again. Changes apply to new bookings. Existing bookings keep the rates they were made with.</p>
+            <p class="note">Green tax is a flat amount per guest per night and is not taxed again. Extra bed charges are added to the total only. Changes apply to new bookings. Existing bookings keep the rates they were made with.</p>
           </fieldset>
           <fieldset>
             <legend>Voucher terms</legend>
@@ -785,8 +786,8 @@ function price(b){
   var room=r2(rate*n),service=r2(room*t.service/100);
   var tourism=r2((t.onService?room+service:room)*t.tourism/100);
   var gp=Math.max(0,(Number(b.guests)||0)-(Number(b.exempt)||0));
-  var green=r2(gp*t.green*n),total=r2(room+service+tourism+green),paid=Number(b.paid)||0;
-  return {n:n,rate:rate,room:room,service:service,tourism:tourism,gp:gp,green:green,total:total,paid:paid,balance:r2(total-paid),t:t};
+  var green=r2(gp*t.green*n),bedRate=Math.max(0,Number(b.bed)||0),bed=r2(bedRate*n),total=r2(room+service+tourism+green+bed),paid=Number(b.paid)||0;
+  return {n:n,rate:rate,room:room,service:service,tourism:tourism,gp:gp,green:green,bed:bed,bedRate:bedRate,total:total,paid:paid,balance:r2(total-paid),t:t};
 }
 
 /* ---------- online storage (Supabase RPC) ---------- */
@@ -1275,7 +1276,7 @@ function openForm(b,pref){S.retax=false;
   var ci=d.checkIn||(pref&&pref.checkIn)||todayStr();
   $('#f-guest').value=d.guest||'';$('#f-contact').value=d.contact||'';
   $('#f-room').value=room;$('#f-in').value=ci;$('#f-out').value=d.checkOut||addDays(ci,1);
-  $('#f-source').value=d.source||'direct';fillGuests(room,d.guests||2);$('#f-exempt').value=d.exempt||0;S.kids=agesOf(d).map(function(x){return x===null?'':String(x)});renderKids();
+  $('#f-source').value=d.source||'direct';fillGuests(room,d.guests||2);$('#f-exempt').value=d.exempt||0;$('#f-bed').value=d.bed||0;S.kids=agesOf(d).map(function(x){return x===null?'':String(x)});renderKids();
   $('#f-rate').value=b?d.rate:roomOf(room).rate;S.rateTouched=!!b;
   $('#f-meal').value=d.meal||MEALS[1];$('#f-status').value=d.status||'confirmed';$('#f-paid').value=d.paid||0;
   $('#f-arrival').value=d.arrival||'';$('#f-country').value=d.country||'';$('#f-aflight').value=d.aflight||'';$('#f-atime').value=d.atime||'';$('#f-dflight').value=d.dflight||'';$('#f-dtime').value=d.dtime||'';$('#f-notes').value=d.notes||'';
@@ -1287,7 +1288,7 @@ function openForm(b,pref){S.retax=false;
 }
 function readForm(){
   return {guest:$('#f-guest').value.trim(),contact:$('#f-contact').value.trim(),roomId:$('#f-room').value,checkIn:$('#f-in').value,checkOut:$('#f-out').value,
-    guests:+$('#f-guests').value,exempt:+$('#f-exempt').value||0,childAges:kidAges(),children:kidAges().filter(function(x){return x>0}).length,infants:kidAges().filter(function(x){return x===0}).length,rate:+$('#f-rate').value||0,source:$('#f-source').value,meal:$('#f-meal').value,status:$('#f-status').value,
+    guests:+$('#f-guests').value,exempt:+$('#f-exempt').value||0,bed:Math.max(0,+$('#f-bed').value||0),childAges:kidAges(),children:kidAges().filter(function(x){return x>0}).length,infants:kidAges().filter(function(x){return x===0}).length,rate:+$('#f-rate').value||0,source:$('#f-source').value,meal:$('#f-meal').value,status:$('#f-status').value,
     paid:+$('#f-paid').value||0,arrival:$('#f-arrival').value.trim(),country:$('#f-country').value.trim(),aflight:$('#f-aflight').value.trim(),atime:$('#f-atime').value,dflight:$('#f-dflight').value.trim(),dtime:$('#f-dtime').value,notes:$('#f-notes').value.trim()};
 }
 function updateQuote(){
@@ -1299,6 +1300,7 @@ function updateQuote(){
   function row(l,v,c){return '<div class="q-row'+(c?' '+c:'')+'"><span class="q-l">'+l+'</span><span class="mono">'+money(v)+'</span></div>'}
   box.innerHTML=row('Room, '+plural(p.n,'night')+' at '+money(p.rate),p.room)+row('Service charge '+t.service+'%',p.service)+
     row('Tourism tax '+t.tourism+'%',p.tourism)+row('Green tax, '+money(t.green)+' x '+plural(p.gp,'guest')+' x '+plural(p.n,'night'),p.green)+
+    (p.bed>0?row('Extra bed, '+money(p.bedRate)+' x '+plural(p.n,'night'),p.bed):'')+
     row('Total',p.total,'total')+(p.paid?row('Received',p.paid)+row('Balance due',p.balance):'')+
     (diff?'<label class="check" style="margin-top:10px"><input type="checkbox" id="f-retax"'+(S.retax?' checked':'')+'> Use the current rates (service '+ct.service+'%, tourism '+ct.tourism+'%, green '+money(ct.green)+'). This booking was saved with service '+old.service+'%, tourism '+old.tourism+'%, green '+money(old.green)+'.</label>':'');
 }
@@ -1372,6 +1374,7 @@ function voucherHTML(b){
       '<tr><td>Service charge '+t.service+'%</td><td class="n">'+money(p.service)+'</td></tr>'+
       '<tr><td>Tourism tax '+t.tourism+'%<span class="d">On '+(t.onService?'room rate plus service charge':'room rate')+'</span></td><td class="n">'+money(p.tourism)+'</td></tr>'+
       '<tr><td>Green tax<span class="d">'+money(t.green)+' x '+plural(p.gp,'guest')+' x '+plural(n,'night')+'</span></td><td class="n">'+money(p.green)+'</td></tr>'+
+      (p.bed>0?'<tr><td>Extra bed<span class="d">'+money(p.bedRate)+' x '+plural(n,'night')+'</span></td><td class="n">'+money(p.bed)+'</td></tr>':'')+
       '<tr class="tot"><td>Total</td><td class="n">'+money(p.total)+'</td></tr>'+
       (p.paid?'<tr><td>Received</td><td class="n">'+money(p.paid)+'</td></tr>':'')+
       '<tr class="bal"><td>'+payLabel(p)+(p.balance>0?', balance due at the hotel':'')+'</td><td class="n">'+money(Math.max(0,p.balance))+'</td></tr></tbody></table></section>'+
@@ -1390,7 +1393,9 @@ function voucherText(b){
   if(b.arrival)L.push('Transfer: '+b.arrival);
   if(b.notes)L.push('Requests: '+b.notes);
   L.push('','CHARGES (USD)','Room '+p.n+' x '+money(p.rate)+': '+money(p.room),'Service charge '+t.service+'%: '+money(p.service),'Tourism tax '+t.tourism+'%: '+money(p.tourism),
-    'Green tax '+money(t.green)+' x '+p.gp+' guest(s) x '+p.n+' night(s): '+money(p.green),'TOTAL: '+money(p.total));
+    'Green tax '+money(t.green)+' x '+p.gp+' guest(s) x '+p.n+' night(s): '+money(p.green));
+  if(p.bed>0)L.push('Extra bed '+money(p.bedRate)+' x '+p.n+' night(s): '+money(p.bed));
+  L.push('TOTAL: '+money(p.total));
   if(p.paid)L.push('Received: '+money(p.paid));
   L.push('Balance due: '+money(Math.max(0,p.balance)),'');
   if(st.terms)L.push(st.terms);
