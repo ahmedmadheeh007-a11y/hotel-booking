@@ -54,7 +54,9 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;background:var(--accent)}
+html::after{content:"";position:fixed;left:0;right:0;bottom:0;height:env(safe-area-inset-bottom,0px);background:var(--accent);z-index:2147483647;pointer-events:none}
+input,select,textarea{accent-color:var(--accent)}
 body{
   background:var(--bg); color:var(--ink); font:15px/1.5 var(--font-body);
   padding-block:20px 64px;
@@ -1198,7 +1200,7 @@ function renderGrid(){
   var act=active();
   var rows=S.settings.rooms.map(function(r){
     var bars=act.filter(function(x){return x.roomId===r.id}).map(function(b){
-      var a=nightsOf(start,b.checkIn),e=nightsOf(start,b.checkOut),L=(a+.5)*COLW,R=(e+.5)*COLW,cl=false,cr=false;
+      var a=nightsOf(start,b.checkIn),e=nightsOf(start,b.checkOut),L=a*COLW,R=e*COLW,cl=false,cr=false;
       if(R<=0||L>=N*COLW)return '';
       if(L<0){L=0;cl=true}
       if(R>N*COLW){R=N*COLW;cr=true}
